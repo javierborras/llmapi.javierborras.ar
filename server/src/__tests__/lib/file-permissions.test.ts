@@ -51,6 +51,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   for (const p of created.splice(0)) {
     try { fs.unlinkSync(p); } catch { /* best effort */ }
   }
@@ -59,6 +60,20 @@ afterEach(() => {
     // umask the runner expects; force is enough, these are all mkdtemp paths.
     try { fs.rmSync(p, { recursive: true, force: true }); } catch { /* best effort */ }
   }
+});
+
+describe('host-managed Windows permissions', () => {
+  it('does not spawn identity or ACL commands and reports existing paths as unprotected', () => {
+    vi.stubEnv('FREEAPI_HOST_MANAGED_ACL', '1');
+    const file = tempFile();
+    const dir = tempDir();
+    const exec = fakeExec();
+    const options = { platform: 'win32' as const, execFileSync: exec };
+    expect(restrictToOwner(file, options)).toBe(false);
+    expect(restrictDirToOwner(dir, options)).toBe(false);
+    expect(restrictAllToOwner([file, `${file}-missing`], options)).toEqual([file]);
+    expect(exec.calls).toEqual([]);
+  });
 });
 
 describe('windowsRestrictArgs', () => {

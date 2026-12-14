@@ -1,0 +1,64 @@
+diff --git a/server/src/__tests__/lib/hosted-proxy.test.ts b/server/src/__tests__/lib/hosted-proxy.test.ts
+new file mode 100644
+index 0000000..b82f0ff
+--- /dev/null
++++ b/server/src/__tests__/lib/hosted-proxy.test.ts
+@@ -0,0 +1,12 @@
++import { afterEach, expect, it, vi } from 'vitest';
++import { execFileSync } from 'node:child_process';
++import { detectSystemProxy } from '../../lib/proxy.js';
++
++vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
++afterEach(() => vi.unstubAllEnvs());
++
++it('does not execute system proxy discovery in hosted mode', () => {
++  vi.stubEnv('FREEAPI_HOSTED_MODE', '1');
++  expect(detectSystemProxy()).toEqual({ url: '', source: 'none' });
++  expect(execFileSync).not.toHaveBeenCalled();
++});
+diff --git a/server/src/__tests__/routes/update.test.ts b/server/src/__tests__/routes/update.test.ts
+index 3b1c62a..4499aec 100644
+--- a/server/src/__tests__/routes/update.test.ts
++++ b/server/src/__tests__/routes/update.test.ts
+@@ -464,6 +464,14 @@ describe('Update API', () => {
+       });
+     });
+ 
++    it('does not execute git when running in hosted mode', async () => {
++      const execMock = vi.fn(async () => ({ stdout: `${LOCAL_SHA}\n` }));
++      const { app } = createTestApp({ env: { FREEAPI_HOSTED_MODE: '1' }, execFile: execMock });
++      const result = await httpGet(app, '/api/update/status');
++      expect(result.status).toBe(200);
++      expect(execMock).not.toHaveBeenCalled();
++    });
++
+     it('returns unknown for an unrecognized commit without parsing the 404 body', async () => {
+       const fetchMock = vi.fn(async () => response({ private: 'upstream detail' }, 404));
+       const { app } = createTestApp({ fetch: fetchMock });
+diff --git a/server/src/lib/proxy.ts b/server/src/lib/proxy.ts
+index 38fecdd..f5f5a64 100644
+--- a/server/src/lib/proxy.ts
++++ b/server/src/lib/proxy.ts
+@@ -213,6 +213,7 @@ function pickProxySource(dbValue: string): { url: string; source: string } {
+  * - Linux: GNOME gsettings (the most common desktop), manual mode only
+  */
+ export function detectSystemProxy(): { url: string; source: string } {
++  if (process.env.FREEAPI_HOSTED_MODE === '1') return { url: '', source: 'none' };
+   try {
+     if (process.platform === 'darwin') {
+       const out = execFileSync('scutil', ['--proxy'], { encoding: 'utf8', timeout: 2000 });
+diff --git a/server/src/routes/update.ts b/server/src/routes/update.ts
+index 66d7915..4489648 100644
+--- a/server/src/routes/update.ts
++++ b/server/src/routes/update.ts
+@@ -390,6 +390,10 @@ export function createUpdateRouter(options: UpdateRouterOptions = {}): Router {
+ 
+     const environmentSha = validSha(env.FREELLMAPI_COMMIT_SHA);
+     const installMethod = env.FREELLMAPI_INSTALL_METHOD;
++    if (env.FREEAPI_HOSTED_MODE === '1') {
++      identity = { sha: null, installation: 'unknown' };
++      return identity;
++    }
+     if (installMethod === 'docker' || installMethod === 'desktop') {
+       // Deliberately before the SHA check: a self-built image without
+       // --build-arg has no embedded SHA, and it is still a container install.

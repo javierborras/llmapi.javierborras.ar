@@ -464,6 +464,14 @@ describe('Update API', () => {
       });
     });
 
+    it('does not execute git when running in hosted mode', async () => {
+      const execMock = vi.fn(async () => ({ stdout: `${LOCAL_SHA}\n` }));
+      const { app } = createTestApp({ env: { FREEAPI_HOSTED_MODE: '1' }, execFile: execMock });
+      const result = await httpGet(app, '/api/update/status');
+      expect(result.status).toBe(200);
+      expect(execMock).not.toHaveBeenCalled();
+    });
+
     it('returns unknown for an unrecognized commit without parsing the 404 body', async () => {
       const fetchMock = vi.fn(async () => response({ private: 'upstream detail' }, 404));
       const { app } = createTestApp({ fetch: fetchMock });

@@ -150,6 +150,8 @@ function restrict(
     return false;
   }
 
+  if (platform === 'win32' && process.env.FREEAPI_HOST_MANAGED_ACL === '1') return false;
+
   if (platform !== 'win32') {
     try {
       fs.chmodSync(target, POSIX_MODE[kind]);
@@ -219,6 +221,9 @@ export function restrictDirToOwner(target: string, opts?: RestrictOptions): bool
  */
 export function restrictAllToOwner(targets: string[], opts?: RestrictOptions): string[] {
   const platform = opts?.platform ?? process.platform;
+  if (platform === 'win32' && process.env.FREEAPI_HOST_MANAGED_ACL === '1') {
+    return targets.filter(target => fs.existsSync(target));
+  }
   const exec = opts?.execFileSync ?? defaultExecFileSync;
   const ownerSid = platform === 'win32' && opts?.ownerSid === undefined
     ? resolveOwnerSid(exec, opts?.execFileSync === undefined)

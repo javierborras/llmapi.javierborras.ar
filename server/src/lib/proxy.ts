@@ -213,6 +213,7 @@ function pickProxySource(dbValue: string): { url: string; source: string } {
  * - Linux: GNOME gsettings (the most common desktop), manual mode only
  */
 export function detectSystemProxy(): { url: string; source: string } {
+  if (process.env.FREEAPI_HOSTED_MODE === '1') return { url: '', source: 'none' };
   try {
     if (process.platform === 'darwin') {
       const out = execFileSync('scutil', ['--proxy'], { encoding: 'utf8', timeout: 2000 });

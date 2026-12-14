@@ -28,3 +28,6 @@ monetization/
 
 # Personal Claude Code settings (see CONTRIBUTING.md)
 .claude/settings.local.json
+
+# Local deployment credentials and private notes; never commit this directory.
+/docs/privado/

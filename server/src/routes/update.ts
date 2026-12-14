@@ -390,6 +390,10 @@ export function createUpdateRouter(options: UpdateRouterOptions = {}): Router {
 
     const environmentSha = validSha(env.FREELLMAPI_COMMIT_SHA);
     const installMethod = env.FREELLMAPI_INSTALL_METHOD;
+    if (env.FREEAPI_HOSTED_MODE === '1') {
+      identity = { sha: null, installation: 'unknown' };
+      return identity;
+    }
     if (installMethod === 'docker' || installMethod === 'desktop') {
       // Deliberately before the SHA check: a self-built image without
       // --build-arg has no embedded SHA, and it is still a container install.
